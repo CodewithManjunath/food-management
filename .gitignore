@@ -45,6 +45,4 @@ foodshare/server/uploads/*
 !foodshare/server/uploads/.gitkeep
 
 # Local credentials
-foodshare/server/serviceAccountKey.json
-.firebase/
 .vercel
