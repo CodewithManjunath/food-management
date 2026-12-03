@@ -11,13 +11,15 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import db from './db.js';
+import admin from './firebaseAdmin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const { RAZORPAY_KEY_ID: RZP_ID, RAZORPAY_KEY_SECRET: RZP_SECRET } = process.env;
 const MOCK_PAY = process.env.ALLOW_MOCK_PAYMENTS === 'true';
-if (!JWT_SECRET) { console.error('Set JWT_SECRET in .env'); process.exit(1); }
+// JWT_SECRET is optional if using only Firebase, but we keep it for hybrid support
+// if (!JWT_SECRET) { console.error('Set JWT_SECRET in .env'); process.exit(1); }
 
 /* ---------- app setup ---------- */
 const app = express();
@@ -61,21 +63,48 @@ const shape = (p, u) =>
     ? p
     : { ...p, address: null, dest_address: null, approx: true, lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000 };
 
-const auth = (required = true) => (req, res, next) => {
+const auth = (required = true) => wrap(async (req, res, next) => {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7).trim() : null;
   if (!token) return required ? bad(res, 'Please log in', 401) : next();
+  
   try {
-    const { id } = jwt.verify(token, JWT_SECRET);
-    const user = db.prepare('SELECT * FROM users WHERE id=?').get(id);
-    if (!user) throw new Error('no user');
-    req.user = user;
-    next();
-  } catch {
+    let decoded;
+    try {
+      // 1. Try Firebase Auth first (if initialized)
+      if (admin.apps.length > 0) {
+        decoded = await admin.auth().verifyIdToken(token);
+        const user = db.prepare('SELECT * FROM users WHERE email=?').get(decoded.email);
+        if (user) {
+          req.user = user;
+          return next();
+        }
+      }
+    } catch (firebaseErr) {
+      console.error("Firebase token verification failed:", firebaseErr.message);
+      // Fall through to local JWT
+    }
+
+    // 2. Fallback to local JWT
+    if (JWT_SECRET) {
+      try {
+        const { id } = jwt.verify(token, JWT_SECRET);
+        const user = db.prepare('SELECT * FROM users WHERE id=?').get(id);
+        if (user) {
+          req.user = user;
+          return next();
+        }
+      } catch (jwtErr) {
+        console.error("JWT verification failed:", jwtErr.message);
+      }
+    }
+    
+    throw new Error('Unauthorized');
+  } catch (err) {
     if (!required) return next();
-    bad(res, 'Session expired, log in again', 401);
+    bad(res, 'Session expired or unauthorized, log in again', 401);
   }
-};
+});
 const role = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : bad(res, 'Not allowed', 403);
 

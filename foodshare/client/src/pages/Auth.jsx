@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth.jsx';
+import { auth, googleProvider, signInWithPopup } from '../firebase';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 
 const ROLES = [
   ['donor', '🍲', 'Donor', 'Share food'],
@@ -21,14 +23,56 @@ export default function AuthPage() {
 
   if (user) return <Navigate to="/" replace />;
 
+  const handleGoogleLogin = async () => {
+    setErr(''); setBusy(true);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const token = await result.user.getIdToken();
+      
+      // Check if user exists in our DB, if not, register with default role
+      try {
+        const r = await api('/me', { headers: { Authorization: `Bearer ${token}` } });
+        login(token, r);
+        nav(r.role === 'admin' ? '/admin' : '/');
+      } catch (e) {
+        // User doesn't exist in DB, need to register
+        const r = await api('/auth/register', {
+          method: 'POST',
+          body: {
+            name: result.user.displayName || 'Google User',
+            email: result.user.email,
+            password: Math.random().toString(36), // Dummy password
+            role: 'donor',
+            phone: result.user.phoneNumber || ''
+          }
+        });
+        login(r.token, r.user);
+        nav('/');
+      }
+    } catch (x) { setErr(x.message); }
+    finally { setBusy(false); }
+  };
+
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true);
     try {
+      let firebaseUser;
+      if (mode === 'login') {
+        const res = await signInWithEmailAndPassword(auth, f.email.trim(), f.password);
+        firebaseUser = res.user;
+      } else {
+        const res = await createUserWithEmailAndPassword(auth, f.email.trim(), f.password);
+        firebaseUser = res.user;
+      }
+
+      const token = await firebaseUser.getIdToken();
+      
       const body = mode === 'login'
         ? { email: f.email.trim(), password: f.password }
         : { ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() };
+      
       const r = await api(`/auth/${mode}`, { method: 'POST', body });
-      login(r.token, r.user);
+      login(token, r.user);
       nav(r.user.role === 'admin' ? '/admin' : '/');
     } catch (x) { setErr(x.message); }
     finally { setBusy(false); }
@@ -64,6 +108,14 @@ export default function AuthPage() {
 
       {err && <div className="alert">{err}</div>}
       <button className="btn big" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Login' : 'Create account'}</button>
+      
+      <div style={{ margin: '1rem 0', textAlign: 'center', color: '#888' }}>OR</div>
+      
+      <button type="button" className="btn big ghost" onClick={handleGoogleLogin} disabled={busy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="20" />
+        Continue with Google
+      </button>
+
       <button type="button" className="btn ghost" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErr(''); }}>
         {mode === 'login' ? 'New here? Sign up' : 'I already have an account'}
       </button>
