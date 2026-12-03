@@ -34,7 +34,7 @@ export default function Profile() {
       <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <div><b>{u.impact.meals.toLocaleString()}</b>🍽️ meals moved</div>
         <div><b>{u.impact.deliveries}</b>✅ deliveries</div>
-        <div><b>{new Date(u.created_at.replace(' ', 'T') + 'Z').getFullYear()}</b>📅 since</div>
+        <div><b>{new Date(u.created_at).getFullYear()}</b>📅 since</div>
       </div>
     </div>
   );

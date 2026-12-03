@@ -44,5 +44,7 @@ yarn-error.log*
 foodshare/server/uploads/*
 !foodshare/server/uploads/.gitkeep
 
-# Firebase
-serviceAccountKey.json
+# Local credentials
+foodshare/server/serviceAccountKey.json
+.firebase/
+.vercel

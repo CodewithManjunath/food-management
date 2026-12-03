@@ -12,7 +12,7 @@ const LINK = {
 };
 
 function ago(iso) {
-  const m = Math.max(0, Math.floor((Date.now() - new Date(iso.replace(' ', 'T') + 'Z')) / 60000));
+  const m = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 60000));
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
@@ -28,7 +28,11 @@ export default function Alerts({ onRead }) {
       try {
         const d = await api('/notifications');
         setItems(d.items);
-        if (d.unread) { await api('/notifications/read', { method: 'POST' }); onRead?.(); }
+        if (d.unread) {
+          await api('/notifications/read', { method: 'POST' });
+          setItems(d.items.map((item) => ({ ...item, is_read: true })));
+          onRead?.();
+        }
       } catch (e) { setErr(e.message); }
     })();
   }, []); // eslint-disable-line

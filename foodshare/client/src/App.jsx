@@ -79,8 +79,11 @@ export default function App() {
         <div className="top-inner">
           <Link to="/" className="brand">
             <span className="brand-mark" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-                <text x="16" y="23" textAnchor="middle" fill="currentColor" fontFamily="Plus Jakarta Sans, system-ui, sans-serif" fontWeight="800" fontSize="22">G</text>
+              <svg width="23" height="23" viewBox="0 0 32 32" fill="none">
+                <path d="M7 18h18c-.8 4.7-4.1 7-9 7s-8.2-2.3-9-7Z" fill="currentColor" />
+                <path d="M16 17c0-6 3.4-9.7 9-10-.2 5.5-3.1 8.9-9 10Z" fill="currentColor" />
+                <path d="M16 17c-4.7-1.1-7.2-3.9-7.4-8.4 4.7.4 7.2 3.2 7.4 8.4Z" fill="currentColor" opacity=".72" />
+                <path d="M16 15v4" stroke="var(--g)" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
             </span>
             <span>GoodFood</span>

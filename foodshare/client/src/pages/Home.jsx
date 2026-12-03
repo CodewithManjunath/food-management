@@ -29,6 +29,64 @@ function AnimatedNumber({ value = 0, prefix = '' }) {
   return <>{prefix}{disp.toLocaleString()}</>;
 }
 
+function CommunityPortrait({ skin, hair, shirt, background, hairstyle }) {
+  return (
+    <svg className="community-portrait" viewBox="0 0 120 100" aria-hidden="true">
+      <rect width="120" height="100" rx="18" fill={background} />
+      <circle cx="60" cy="47" r="37" fill="white" opacity=".35" />
+      <path d="M23 100c2-20 15-31 37-31s35 11 37 31H23Z" fill={shirt} />
+      <path d="M53 62h14v14H53z" fill={skin} />
+      <circle cx="60" cy="43" r="20" fill={skin} />
+      {hairstyle === 'curls' ? (
+        <path d="M40 43c-4-15 5-25 16-25 3-7 16-6 19 2 9 4 9 15 5 23-3-7-8-10-14-12-5 5-13 8-26 8Z" fill={hair} />
+      ) : hairstyle === 'waves' ? (
+        <path d="M40 46c-5-17 3-28 17-28 10 0 20 7 22 17-8 0-13-3-17-8-4 8-12 13-22 19Z" fill={hair} />
+      ) : (
+        <path d="M40 42c0-14 8-23 20-23s20 9 20 23c-5-6-12-9-20-9s-15 3-20 9Z" fill={hair} />
+      )}
+      <circle cx="53" cy="45" r="1.3" fill="#26352e" />
+      <circle cx="67" cy="45" r="1.3" fill="#26352e" />
+      <path d="M55 53c3 2 7 2 10 0" fill="none" stroke="#9d5949" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const COMMUNITY = [
+  {
+    title: 'community_donor_title',
+    description: 'community_donor_copy',
+    action: 'community_donor_action',
+    to: '/login',
+    skin: '#bd7958',
+    hair: '#382a26',
+    shirt: '#e8a34a',
+    background: '#fff0d6',
+    hairstyle: 'curls',
+  },
+  {
+    title: 'community_ngo_title',
+    description: 'community_ngo_copy',
+    action: 'community_ngo_action',
+    to: '/give',
+    skin: '#e4ae87',
+    hair: '#49362d',
+    shirt: '#729985',
+    background: '#e4f2e9',
+    hairstyle: 'waves',
+  },
+  {
+    title: 'community_volunteer_title',
+    description: 'community_volunteer_copy',
+    action: 'community_volunteer_action',
+    to: '/',
+    skin: '#8a513d',
+    hair: '#292522',
+    shirt: '#7b88ba',
+    background: '#e9eaff',
+    hairstyle: 'short',
+  },
+];
+
 export default function Home() {
   const { user } = useAuth();
   const { t } = useT();
@@ -144,6 +202,38 @@ export default function Home() {
           <div><b><AnimatedNumber value={stats.raised} prefix="₹" /></b>💚 {t('st_raised')}</div>
         </div>
       )}
+
+      <section className="community" aria-labelledby="community-title">
+        <div className="community-heading">
+          <div>
+            <span className="community-eyebrow">{t('community_eyebrow')}</span>
+            <h2 id="community-title">{t('community_title')}</h2>
+            <p>{t('community_subtitle')}</p>
+          </div>
+          <span className="community-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 26s-10-6.1-10-13a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 26 13c0 6.9-10 13-10 13Z" fill="currentColor" />
+            </svg>
+          </span>
+        </div>
+        <div className="community-grid">
+          {COMMUNITY.map((person) => (
+            <article className="community-card" key={person.title}>
+              <div className="community-art">
+                <CommunityPortrait {...person} />
+                <span className="community-role">{t(person.title)}</span>
+              </div>
+              <div className="community-copy">
+                <h3>{t(person.title)}</h3>
+                <p>{t(person.description)}</p>
+                <Link to={person.to} className="community-link">
+                  {t(person.action)} <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <div className="toolbar">
         <div className="search-row">

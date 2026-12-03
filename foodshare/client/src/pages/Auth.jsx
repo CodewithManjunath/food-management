@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth.jsx';
-import { auth, googleProvider, signInWithPopup } from '../firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { requireSupabase } from '../supabase.js';
 
 const ROLES = [
   ['donor', '🍲', 'Donor', 'Share food'],
@@ -18,62 +17,60 @@ export default function AuthPage() {
   const [mode, setMode] = useState('login');
   const [f, setF] = useState({ name: '', email: '', password: '', phone: '', role: 'donor' });
   const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   if (user) return <Navigate to="/" replace />;
 
   const handleGoogleLogin = async () => {
-    setErr(''); setBusy(true);
+    setErr(''); setMsg(''); setBusy(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const token = await result.user.getIdToken();
-      
-      // Check if user exists in our DB, if not, register with default role
-      try {
-        const r = await api('/me', { headers: { Authorization: `Bearer ${token}` } });
-        login(token, r);
-        nav(r.role === 'admin' ? '/admin' : '/');
-      } catch (e) {
-        // User doesn't exist in DB, need to register
-        const r = await api('/auth/register', {
-          method: 'POST',
-          body: {
-            name: result.user.displayName || 'Google User',
-            email: result.user.email,
-            password: Math.random().toString(36), // Dummy password
-            role: 'donor',
-            phone: result.user.phoneNumber || ''
-          }
-        });
-        login(r.token, r.user);
-        nav('/');
-      }
+      const { error } = await requireSupabase().auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/login` },
+      });
+      if (error) throw error;
     } catch (x) { setErr(x.message); }
     finally { setBusy(false); }
   };
 
   const submit = async (e) => {
-    e.preventDefault(); setErr(''); setBusy(true);
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true);
     try {
-      let firebaseUser;
+      const client = requireSupabase();
+      let session;
       if (mode === 'login') {
-        const res = await signInWithEmailAndPassword(auth, f.email.trim(), f.password);
-        firebaseUser = res.user;
+        const { data, error } = await client.auth.signInWithPassword({
+          email: f.email.trim(),
+          password: f.password,
+        });
+        if (error) throw error;
+        session = data.session;
       } else {
-        const res = await createUserWithEmailAndPassword(auth, f.email.trim(), f.password);
-        firebaseUser = res.user;
+        const { data, error } = await client.auth.signUp({
+          email: f.email.trim(),
+          password: f.password,
+          options: {
+            data: {
+              name: f.name.trim(),
+              role: f.role,
+              phone: f.phone.trim(),
+            },
+          },
+        });
+        if (error) throw error;
+        session = data.session;
+        if (!session) {
+          setMsg('Check your email to confirm your account, then log in.');
+          return;
+        }
       }
 
-      const token = await firebaseUser.getIdToken();
-      
-      const body = mode === 'login'
-        ? { email: f.email.trim(), password: f.password }
-        : { ...f, name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() };
-      
-      const r = await api(`/auth/${mode}`, { method: 'POST', body });
-      login(token, r.user);
-      nav(r.user.role === 'admin' ? '/admin' : '/');
+      if (!session) throw new Error('Authentication completed without an active session.');
+      const profile = await api('/me');
+      login(session.access_token, profile);
+      nav(profile.role === 'admin' ? '/admin' : '/');
     } catch (x) { setErr(x.message); }
     finally { setBusy(false); }
   };
@@ -107,12 +104,13 @@ export default function AuthPage() {
       <input type="password" placeholder="Password (8+ characters)" value={f.password} onChange={set('password')} minLength={mode === 'register' ? 8 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required />
 
       {err && <div className="alert">{err}</div>}
+      {msg && <div className="alert info">{msg}</div>}
       <button className="btn big" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Login' : 'Create account'}</button>
       
       <div style={{ margin: '1rem 0', textAlign: 'center', color: '#888' }}>OR</div>
       
       <button type="button" className="btn big ghost" onClick={handleGoogleLogin} disabled={busy} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="20" />
+        <span aria-hidden="true" style={{ color: '#4285f4', fontWeight: 800, fontSize: 20 }}>G</span>
         Continue with Google
       </button>
 

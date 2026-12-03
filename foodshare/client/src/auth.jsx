@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from './api';
-import { auth as firebaseAuth } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { requireSupabase, supabase } from './supabase.js';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
@@ -11,45 +10,57 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
-    const token = localStorage.getItem('token');
-    if (!token) return setUser(null);
+    const client = requireSupabase();
+    const { data: { session }, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!session) {
+      localStorage.removeItem('token');
+      setUser(null);
+      return;
+    }
     try { 
       const u = await api('/me');
       setUser(u); 
-    }
-    catch { 
-      localStorage.removeItem('token'); 
+    } catch (error) {
+      if (error.message.includes('Invalid JWT') || error.message.includes('Session expired')) {
+        await client.auth.signOut();
+      }
       setUser(null); 
+      throw error;
     }
   }, []);
 
   useEffect(() => {
-    // Synchronize Firebase Auth state with our app's token
-    const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {
-      if (fbUser) {
-        const token = await fbUser.getIdToken();
-        localStorage.setItem('token', token);
-        await refresh();
-      } else {
-        // Only clear if we don't have a manual token (for hybrid support)
-        // localStorage.removeItem('token');
-        // setUser(null);
-      }
+    if (!supabase) {
       setReady(true);
+      return undefined;
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        localStorage.removeItem('token');
+        setUser(null);
+        setReady(true);
+        return;
+      }
+      localStorage.setItem('token', session.access_token);
+      window.setTimeout(async () => {
+        try {
+          await refresh();
+        } catch {
+          setUser(null);
+        } finally {
+          setReady(true);
+        }
+      }, 0);
     });
 
-    return () => unsubscribe();
+    return () => subscription.unsubscribe();
   }, [refresh]);
 
-  useEffect(() => {
-    const onExpired = () => { localStorage.removeItem('token'); setUser(null); };
-    window.addEventListener('auth:expired', onExpired);
-    return () => window.removeEventListener('auth:expired', onExpired);
-  }, []);
-
-  const login = (token, u) => { localStorage.setItem('token', token); setUser(u); };
+  const login = (_token, u) => { setUser(u); };
   const logout = async () => { 
-    await firebaseAuth.signOut();
+    const { error } = await requireSupabase().auth.signOut();
+    if (error) throw error;
     localStorage.removeItem('token'); 
     setUser(null); 
   };

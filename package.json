@@ -6,6 +6,6 @@
     "client:dev": "cd foodshare/client && npm run dev",
     "server:dev": "cd foodshare/server && npm run dev",
     "build": "cd foodshare/client && npm run build",
-    "deploy": "npm run build && firebase deploy --only hosting"
+    "deploy": "vercel deploy --prod"
   }
 }
