@@ -1,0 +1,634 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  DONOR
+  NGO
+  VOLUNTEER
+  ORGANISATION
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  RESTRICTED
+  SUSPENDED
+  DELETED
+}
+
+enum OrganisationType {
+  NGO
+  NONPROFIT
+  RESTAURANT
+  CATERER
+  EVENT_HOST
+  OTHER
+}
+
+enum VerificationStatus {
+  NOT_STARTED
+  PENDING
+  VERIFIED
+  LIMITED
+  REJECTED
+  EXPIRED
+}
+
+enum VerificationDocumentType {
+  NGO_DARPAN
+  REGISTRATION_CERTIFICATE
+  SECTION_12A
+  SECTION_80G
+  FSSAI
+  PAN
+  BANK_PROOF
+  IDENTITY
+  OTHER
+}
+
+enum FoodKind {
+  DONATION
+  REQUEST
+}
+
+enum DietType {
+  VEGETARIAN
+  NON_VEGETARIAN
+  VEGAN
+  UNKNOWN
+}
+
+enum PackagingType {
+  SEALED
+  FOOD_GRADE
+  REUSABLE
+  LOOSE
+  OTHER
+}
+
+enum FoodPostStatus {
+  OPEN
+  MATCHED
+  CLAIMED
+  PICKED_UP
+  DELIVERED
+  EXPIRED
+  CANCELLED
+}
+
+enum MatchStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  TIMED_OUT
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  ASSIGNING
+  ASSIGNED
+  ACCEPTED
+  PICKED_UP
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum EventStatus {
+  PENDING
+  LIMITED
+  PUBLISHED
+  REJECTED
+  CANCELLED
+}
+
+enum ContributionStatus {
+  CREATED
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+  DISPUTED
+}
+
+enum PayoutStatus {
+  NOT_REQUIRED
+  PENDING
+  PROCESSING
+  SENT
+  RECONCILIATION_REQUIRED
+  FAILED
+}
+
+enum AutomationStatus {
+  APPROVED
+  LIMITED
+  REJECTED
+  FLAGGED
+  COMPLETED
+  FAILED
+}
+
+enum ExceptionStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum AppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum NotificationChannel {
+  PUSH
+  SMS
+  WHATSAPP
+  EMAIL
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  READ
+}
+
+enum ReportPeriod {
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id                    String        @id @default(uuid()) @db.Uuid
+  authSubject           String        @unique @db.VarChar(255)
+  email                 String        @unique @db.VarChar(320)
+  phone                 String?       @unique @db.VarChar(20)
+  name                  String        @db.VarChar(120)
+  role                  UserRole
+  status                AccountStatus @default(ACTIVE)
+  locale                String        @default("en") @db.VarChar(10)
+  trustScore            Int           @default(50)
+  trustUpdatedAt        DateTime      @default(now()) @db.Timestamptz(6)
+  isAvailable           Boolean       @default(false)
+  reportsOptIn          Boolean       @default(false)
+  latitude              Decimal?      @db.Decimal(9, 6)
+  longitude             Decimal?      @db.Decimal(9, 6)
+  location              Unsupported("geography(Point, 4326)")?
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  organisation          Organisation? @relation("OrganisationOwner")
+  donations             FoodPost[]    @relation("DonationOwner")
+  requests              FoodPost[]    @relation("RequestAuthor")
+  deliveries            Delivery[]    @relation("VolunteerDeliveries")
+  contributions         Contribution[]
+  recurringContributions RecurringContribution[]
+  notifications         Notification[]
+  pushSubscriptions     PushSubscription[]
+  appeals               Appeal[]
+  supportCases          SupportCase[]
+  reportsFiled          AbuseReport[] @relation("AbuseReporter")
+  reportsReceived       AbuseReport[] @relation("ReportedUser")
+  trustEvents           TrustEvent[]
+  decisionReversals     DecisionReversal[] @relation("ReversalActor")
+  actedAuditLogs        AuditLog[]    @relation("AuditActor")
+
+  @@index([role, status])
+  @@index([trustScore, status])
+  @@map("users")
+}
+
+model Organisation {
+  id                    String        @id @default(uuid()) @db.Uuid
+  ownerId               String        @unique @db.Uuid
+  owner                 User          @relation("OrganisationOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  type                  OrganisationType
+  legalName             String        @db.VarChar(200)
+  displayName           String        @db.VarChar(160)
+  registrationNumber    String?       @db.VarChar(100)
+  fssaiNumber           String?       @db.VarChar(50)
+  verificationStatus    VerificationStatus @default(NOT_STARTED)
+  verificationScore    Decimal?      @db.Decimal(5, 4)
+  trustTier             Int           @default(0)
+  dailyVolumeLimit      Int?
+  payoutEligible        Boolean       @default(false)
+  has12AApproval        Boolean       @default(false)
+  has80GApproval        Boolean       @default(false)
+  razorpayAccountId     String?       @unique @db.VarChar(100)
+  address               String?       @db.VarChar(500)
+  latitude              Decimal?      @db.Decimal(9, 6)
+  longitude             Decimal?      @db.Decimal(9, 6)
+  location              Unsupported("geography(Point, 4326)")?
+  capacityKg            Decimal?      @db.Decimal(10, 2)
+  isActive              Boolean       @default(true)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  documents             VerificationDocument[]
+  donations             FoodPost[]    @relation("DonationOrganisation")
+  requests              FoodPost[]    @relation("RequestOrganisation")
+  matchOffers           MatchOffer[]
+  events                CommunityEvent[]
+  contributions         Contribution[] @relation("ContributionRecipient")
+  recurringContributions RecurringContribution[] @relation("RecurringRecipient")
+  deliveries            Delivery[]
+
+  @@index([type, verificationStatus, isActive])
+  @@index([verificationStatus, verificationScore])
+  @@map("organisations")
+}
+
+model VerificationDocument {
+  id                    String        @id @default(uuid()) @db.Uuid
+  organisationId        String        @db.Uuid
+  organisation          Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  type                  VerificationDocumentType
+  objectKey             String        @unique @db.VarChar(500)
+  sha256                String        @db.Char(64)
+  mimeType              String        @db.VarChar(100)
+  sizeBytes             Int
+  extractedData         Json?
+  expiresAt             DateTime?     @db.Timestamptz(6)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([organisationId, type])
+  @@map("verification_documents")
+}
+
+model FoodPost {
+  id                    String        @id @default(uuid()) @db.Uuid
+  kind                  FoodKind
+  status                FoodPostStatus @default(OPEN)
+  donorId               String?       @db.Uuid
+  donor                 User?         @relation("DonationOwner", fields: [donorId], references: [id], onDelete: Restrict)
+  authorId              String        @db.Uuid
+  author                User          @relation("RequestAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  donorOrganisationId   String?       @db.Uuid
+  donorOrganisation     Organisation? @relation("DonationOrganisation", fields: [donorOrganisationId], references: [id], onDelete: Restrict)
+  requestOrganisationId String?       @db.Uuid
+  requestOrganisation   Organisation? @relation("RequestOrganisation", fields: [requestOrganisationId], references: [id], onDelete: Restrict)
+  title                 String        @db.VarChar(160)
+  description           String?       @db.VarChar(2000)
+  foodType              String        @db.VarChar(120)
+  diet                  DietType      @default(UNKNOWN)
+  quantity              Decimal       @db.Decimal(10, 2)
+  quantityUnit          String        @default("kg") @db.VarChar(20)
+  preparedAt            DateTime?     @db.Timestamptz(6)
+  consumeBy             DateTime      @db.Timestamptz(6)
+  packaging             PackagingType
+  photoKeys             String[]      @default([])
+  pickupAddress         String?       @db.VarChar(500)
+  latitude              Decimal       @db.Decimal(9, 6)
+  longitude             Decimal       @db.Decimal(9, 6)
+  location              Unsupported("geography(Point, 4326)")?
+  safetyNotes           String?       @db.VarChar(1000)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  matchOffers           MatchOffer[]
+  delivery              Delivery?
+
+  @@index([kind, status, consumeBy])
+  @@index([donorId, createdAt])
+  @@index([requestOrganisationId, status])
+  @@map("food_posts")
+}
+
+model MatchOffer {
+  id                    String        @id @default(uuid()) @db.Uuid
+  foodPostId            String        @db.Uuid
+  foodPost              FoodPost      @relation(fields: [foodPostId], references: [id], onDelete: Cascade)
+  organisationId        String        @db.Uuid
+  organisation          Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  sequence              Int
+  score                 Decimal       @db.Decimal(7, 4)
+  distanceKm            Decimal       @db.Decimal(9, 3)
+  status                MatchStatus   @default(OFFERED)
+  offeredAt             DateTime      @default(now()) @db.Timestamptz(6)
+  responseDeadline      DateTime      @db.Timestamptz(6)
+  respondedAt           DateTime?     @db.Timestamptz(6)
+
+  @@unique([foodPostId, sequence])
+  @@index([organisationId, status, responseDeadline])
+  @@map("match_offers")
+}
+
+model Delivery {
+  id                    String        @id @default(uuid()) @db.Uuid
+  foodPostId            String        @unique @db.Uuid
+  foodPost              FoodPost      @relation(fields: [foodPostId], references: [id], onDelete: Restrict)
+  organisationId        String        @db.Uuid
+  organisation          Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  volunteerId           String?       @db.Uuid
+  volunteer             User?         @relation("VolunteerDeliveries", fields: [volunteerId], references: [id], onDelete: SetNull)
+  status                DeliveryStatus @default(ASSIGNING)
+  pickupOtpHash         String?       @db.VarChar(128)
+  dropoffOtpHash        String?       @db.VarChar(128)
+  pickupOtpExpiresAt    DateTime?     @db.Timestamptz(6)
+  dropoffOtpExpiresAt   DateTime?     @db.Timestamptz(6)
+  pickupOtpAttempts     Int           @default(0)
+  dropoffOtpAttempts    Int           @default(0)
+  assignedAt            DateTime?     @db.Timestamptz(6)
+  acceptDeadline        DateTime?     @db.Timestamptz(6)
+  acceptedAt            DateTime?     @db.Timestamptz(6)
+  pickedUpAt            DateTime?     @db.Timestamptz(6)
+  deliveredAt           DateTime?     @db.Timestamptz(6)
+  pickupProofKey        String?       @db.VarChar(500)
+  deliveryProofKey      String?       @db.VarChar(500)
+  failureReason         String?       @db.VarChar(500)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([volunteerId, status, assignedAt])
+  @@index([organisationId, status])
+  @@map("deliveries")
+}
+
+model CommunityEvent {
+  id                    String        @id @default(uuid()) @db.Uuid
+  organisationId        String        @db.Uuid
+  organisation          Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  title                 String        @db.VarChar(180)
+  description           String        @db.VarChar(4000)
+  startsAt              DateTime      @db.Timestamptz(6)
+  endsAt                DateTime?     @db.Timestamptz(6)
+  address               String        @db.VarChar(500)
+  latitude              Decimal       @db.Decimal(9, 6)
+  longitude             Decimal       @db.Decimal(9, 6)
+  location              Unsupported("geography(Point, 4326)")?
+  status                EventStatus   @default(PENDING)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([status, startsAt])
+  @@map("community_events")
+}
+
+model Contribution {
+  id                    String        @id @default(uuid()) @db.Uuid
+  contributorId         String        @db.Uuid
+  contributor           User          @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  recipientId           String?       @db.Uuid
+  recipient              Organisation? @relation("ContributionRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  generalPool           Boolean       @default(false)
+  amountPaise           BigInt
+  currency              String        @default("INR") @db.Char(3)
+  status                ContributionStatus @default(CREATED)
+  razorpayOrderId       String?       @unique @db.VarChar(100)
+  razorpayPaymentId     String?       @unique @db.VarChar(100)
+  idempotencyKey        String?       @unique @db.VarChar(200)
+  routeTransferId       String?       @unique @db.VarChar(100)
+  payoutTransferredAt   DateTime?     @db.Timestamptz(6)
+  payoutStatus          PayoutStatus  @default(NOT_REQUIRED)
+  payoutFailureReason   String?       @db.VarChar(500)
+  receiptNumber         String?       @unique @db.VarChar(100)
+  receiptObjectKey      String?       @db.VarChar(500)
+  recurringPlanId       String?       @db.VarChar(100)
+  recurringContributionId String?    @db.Uuid
+  recurringContribution RecurringContribution? @relation(fields: [recurringContributionId], references: [id], onDelete: SetNull)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  webhookEvents         PaymentWebhookEvent[]
+
+  @@index([contributorId, createdAt])
+  @@index([recipientId, status])
+  @@map("contributions")
+}
+
+model PaymentWebhookEvent {
+  id                    String        @id @default(uuid()) @db.Uuid
+  providerEventId       String        @unique @db.VarChar(150)
+  contributionId        String?       @db.Uuid
+  contribution          Contribution? @relation(fields: [contributionId], references: [id], onDelete: SetNull)
+  eventType             String        @db.VarChar(100)
+  payload               Json
+  signatureVerified     Boolean
+  processedAt           DateTime?     @db.Timestamptz(6)
+  receivedAt            DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([contributionId, receivedAt])
+  @@map("payment_webhook_events")
+}
+
+model Notification {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel               NotificationChannel
+  status                NotificationStatus @default(QUEUED)
+  templateKey           String        @db.VarChar(120)
+  payload               Json
+  dedupeKey             String        @unique @db.VarChar(200)
+  providerMessageId     String?       @db.VarChar(200)
+  attempts              Int           @default(0)
+  failureReason         String?       @db.VarChar(500)
+  scheduledAt           DateTime      @default(now()) @db.Timestamptz(6)
+  sentAt                DateTime?     @db.Timestamptz(6)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([status, scheduledAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token                 String        @unique @db.VarChar(500)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  lastSeenAt            DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model AutomationDecision {
+  id                    String        @id @default(uuid()) @db.Uuid
+  module                String        @db.VarChar(80)
+  entityType            String        @db.VarChar(80)
+  entityId              String        @db.VarChar(100)
+  status                AutomationStatus
+  input                 Json
+  output                Json
+  reason                String        @db.VarChar(2000)
+  confidence            Decimal?      @db.Decimal(5, 4)
+  policyVersion         String        @db.VarChar(80)
+  modelVersion          String?       @db.VarChar(120)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  exception             ExceptionQueueItem?
+  reversals             DecisionReversal[]
+
+  @@index([module, entityType, entityId, createdAt])
+  @@index([status, confidence, createdAt])
+  @@map("automation_decisions")
+}
+
+model DecisionReversal {
+  id                    String        @id @default(uuid()) @db.Uuid
+  decisionId            String        @db.Uuid
+  decision              AutomationDecision @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  actorId               String        @db.Uuid
+  actor                 User          @relation("ReversalActor", fields: [actorId], references: [id], onDelete: Restrict)
+  reason                String        @db.VarChar(2000)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([decisionId, createdAt])
+  @@map("decision_reversals")
+}
+
+model ExceptionQueueItem {
+  id                    String        @id @default(uuid()) @db.Uuid
+  decisionId            String        @unique @db.Uuid
+  decision              AutomationDecision @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  status                ExceptionStatus @default(OPEN)
+  flaggedWhy            String        @db.VarChar(2000)
+  resolution            String?       @db.VarChar(2000)
+  resolvedById          String?       @db.Uuid
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  resolvedAt            DateTime?     @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("exception_queue")
+}
+
+model TrustEvent {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  delta                 Int
+  reasonCode            String        @db.VarChar(80)
+  evidence              Json
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, createdAt])
+  @@map("trust_events")
+}
+
+model Appeal {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  entityType            String        @db.VarChar(80)
+  entityId              String        @db.VarChar(100)
+  reason                String        @db.VarChar(2000)
+  status                AppealStatus  @default(OPEN)
+  resolution            String?       @db.VarChar(2000)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  resolvedAt            DateTime?     @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("appeals")
+}
+
+model AuditLog {
+  id                    String        @id @default(uuid()) @db.Uuid
+  actorId               String?       @db.Uuid
+  actor                 User?         @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action                String        @db.VarChar(120)
+  entityType            String        @db.VarChar(80)
+  entityId              String        @db.VarChar(100)
+  requestId             String?       @db.VarChar(100)
+  metadata              Json
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key                   String        @id @db.VarChar(120)
+  value                 Json
+  description           String        @db.VarChar(500)
+  updatedBy             String?       @db.Uuid
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@map("system_settings")
+}
+
+model ImpactReport {
+  id                    String        @id @default(uuid()) @db.Uuid
+  period                ReportPeriod
+  periodStart           DateTime      @db.Date
+  periodEnd             DateTime      @db.Date
+  metrics               Json
+  objectKey             String?       @db.VarChar(500)
+  generatedAt           DateTime      @default(now()) @db.Timestamptz(6)
+  emailedAt             DateTime?     @db.Timestamptz(6)
+
+  @@unique([period, periodStart, periodEnd])
+  @@map("impact_reports")
+}
+
+model SupportCase {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @db.Uuid
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category              String        @db.VarChar(80)
+  subject               String        @db.VarChar(180)
+  description           String        @db.VarChar(4000)
+  status                String        @default("OPEN") @db.VarChar(30)
+  automatedDisposition  Json?
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("support_cases")
+}
+
+model AbuseReport {
+  id                    String        @id @default(uuid()) @db.Uuid
+  reporterId            String        @db.Uuid
+  reporter              User          @relation("AbuseReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetUserId          String        @db.Uuid
+  targetUser            User          @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+  entityType            String        @db.VarChar(80)
+  entityId              String        @db.VarChar(100)
+  category              String        @db.VarChar(80)
+  details               String        @db.VarChar(2000)
+  status                String        @default("OPEN") @db.VarChar(30)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId, status])
+  @@index([targetUserId, createdAt])
+  @@index([reporterId, createdAt])
+  @@unique([targetUserId, reporterId, entityType, entityId])
+  @@map("abuse_reports")
+}
+
+model RecurringContribution {
+  id                    String        @id @default(uuid()) @db.Uuid
+  contributorId         String        @db.Uuid
+  contributor           User          @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  recipientId           String?       @db.Uuid
+  recipient             Organisation? @relation("RecurringRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  generalPool           Boolean       @default(false)
+  amountPaise           BigInt
+  interval              String        @db.VarChar(20)
+  razorpayPlanId        String?       @db.VarChar(100)
+  razorpaySubscriptionId String?      @unique @db.VarChar(100)
+  idempotencyKey        String        @unique @db.VarChar(200)
+  subscriptionUrl       String?       @db.VarChar(500)
+  status                String        @default("PENDING") @db.VarChar(30)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
+  contributions         Contribution[]
+
+  @@index([contributorId, status])
+  @@map("recurring_contributions")
+}

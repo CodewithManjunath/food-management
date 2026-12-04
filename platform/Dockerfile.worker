@@ -1,0 +1,23 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+ENV DIRECT_URL=postgresql://build:build@localhost:5432/goodfood
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/goodfood
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/worker/package.json apps/worker/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+RUN npm ci
+COPY . .
+RUN npm run db:generate && npm run build --workspace @goodfood/worker
+
+FROM node:24-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/package.json /app/package-lock.json ./
+COPY --from=build /app/prisma.config.ts ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/worker ./apps/worker
+COPY --from=build /app/prisma ./prisma
+CMD ["npm", "run", "start", "--workspace", "@goodfood/worker"]

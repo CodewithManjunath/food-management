@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120" role="img" aria-labelledby="title description">
+  <title id="title">GoodFood project flow chart</title>
+  <desc id="description">Architecture and food rescue workflow for the GoodFood application, showing Vercel, React, Express, Supabase, user roles, food delivery, event review, notifications, and optional payments.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0fdfa"/>
+      <stop offset="1" stop-color="#f5f3ff"/>
+    </linearGradient>
+    <linearGradient id="titleFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#047857"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#059669"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; fill: #0f172a; }
+      .title { font-size: 34px; font-weight: 750; fill: #fff; }
+      .subtitle { font-size: 16px; fill: #d1fae5; }
+      .section { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .node-title { font-size: 17px; font-weight: 700; }
+      .node-sub { font-size: 13px; fill: #475569; }
+      .label { font-size: 12px; font-weight: 600; fill: #475569; }
+      .node { stroke-width: 1.5; rx: 15; }
+      .edge { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+      .edge-green { fill: none; stroke: #059669; stroke-width: 2.4; marker-end: url(#arrowGreen); }
+    </style>
+  </defs>
+
+  <rect width="1440" height="1120" fill="url(#background)"/>
+  <rect x="36" y="28" width="1368" height="94" rx="22" fill="url(#titleFill)"/>
+  <text x="72" y="72" class="title">GoodFood — Project Flow Chart</text>
+  <text x="74" y="101" class="subtitle">Community food rescue • Web app architecture and core user journeys</text>
+
+  <rect x="36" y="145" width="1368" height="405" rx="20" fill="#ffffff" stroke="#dbeafe" stroke-width="1.5"/>
+  <text x="66" y="182" class="section">1. Application and data flow</text>
+
+  <rect class="node" x="75" y="270" width="205" height="92" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="177" y="306" text-anchor="middle" class="node-title">User / Browser</text>
+  <text x="177" y="333" text-anchor="middle" class="node-sub">Web or mobile browser</text>
+
+  <rect class="node" x="355" y="270" width="205" height="92" fill="#fefce8" stroke="#facc15"/>
+  <text x="457" y="306" text-anchor="middle" class="node-title">Vercel</text>
+  <text x="457" y="333" text-anchor="middle" class="node-sub">Routes pages and API calls</text>
+  <path class="edge" d="M280 316H350"/>
+
+  <rect class="node" x="655" y="215" width="245" height="92" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="777" y="251" text-anchor="middle" class="node-title">React + Vite frontend</text>
+  <text x="777" y="278" text-anchor="middle" class="node-sub">Routes, pages, maps, user interface</text>
+  <path class="edge" d="M560 294C595 294 610 261 650 261"/>
+  <text x="585" y="267" class="label">page routes</text>
+
+  <rect class="node" x="655" y="375" width="245" height="92" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="777" y="411" text-anchor="middle" class="node-title">Express API</text>
+  <text x="777" y="438" text-anchor="middle" class="node-sub">Validates sessions and app actions</text>
+  <path class="edge" d="M560 337C602 337 609 421 650 421"/>
+  <text x="585" y="380" class="label">/api/*</text>
+
+  <rect class="node" x="1050" y="200" width="290" height="78" fill="#eef2ff" stroke="#a5b4fc"/>
+  <text x="1195" y="232" text-anchor="middle" class="node-title">Supabase Auth</text>
+  <text x="1195" y="255" text-anchor="middle" class="node-sub">Email/password and Google sign-in</text>
+  <rect class="node" x="1050" y="315" width="290" height="78" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="1195" y="347" text-anchor="middle" class="node-title">Supabase PostgreSQL</text>
+  <text x="1195" y="370" text-anchor="middle" class="node-sub">Profiles, food posts, events, payments</text>
+  <rect class="node" x="1050" y="430" width="290" height="78" fill="#fdf2f8" stroke="#f9a8d4"/>
+  <text x="1195" y="462" text-anchor="middle" class="node-title">Supabase Storage</text>
+  <text x="1195" y="485" text-anchor="middle" class="node-sub">Food and profile photos</text>
+
+  <path class="edge-green" d="M900 245C958 245 982 239 1045 239"/>
+  <text x="947" y="226" class="label">sign-in / session</text>
+  <path class="edge" d="M900 420C965 420 972 354 1045 354"/>
+  <text x="953" y="393" class="label">read / write data</text>
+  <path class="edge" d="M900 275C965 275 975 455 1045 455"/>
+  <text x="934" y="306" class="label">photo upload</text>
+  <path class="edge" d="M1050 260C995 260 982 390 900 390"/>
+  <text x="957" y="330" class="label">verify access token</text>
+  <path class="edge-green" d="M777 307V370"/>
+  <text x="790" y="346" class="label">Bearer token</text>
+
+  <rect x="36" y="572" width="1368" height="510" rx="20" fill="#ffffff" stroke="#d1fae5" stroke-width="1.5"/>
+  <text x="66" y="610" class="section">2. Main food rescue and community workflow</text>
+
+  <rect class="node" x="70" y="660" width="190" height="82" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="165" y="693" text-anchor="middle" class="node-title">Sign up / Log in</text>
+  <text x="165" y="718" text-anchor="middle" class="node-sub">Supabase creates session</text>
+
+  <rect class="node" x="330" y="660" width="190" height="82" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <text x="425" y="693" text-anchor="middle" class="node-title">Choose a role</text>
+  <text x="425" y="718" text-anchor="middle" class="node-sub">Donor • NGO • Volunteer • Org</text>
+  <path class="edge" d="M260 701H325"/>
+
+  <rect class="node" x="590" y="650" width="245" height="105" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="712" y="683" text-anchor="middle" class="node-title">Use GoodFood features</text>
+  <text x="712" y="709" text-anchor="middle" class="node-sub">Post food • Claim • Deliver</text>
+  <text x="712" y="731" text-anchor="middle" class="node-sub">Submit a community event</text>
+  <path class="edge" d="M520 701H585"/>
+
+  <rect class="node" x="905" y="660" width="200" height="82" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="1005" y="693" text-anchor="middle" class="node-title">API checks request</text>
+  <text x="1005" y="718" text-anchor="middle" class="node-sub">Session and role permissions</text>
+  <path class="edge" d="M835 701H900"/>
+
+  <rect class="node" x="1170" y="660" width="190" height="82" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="1265" y="693" text-anchor="middle" class="node-title">Supabase saves data</text>
+  <text x="1265" y="718" text-anchor="middle" class="node-sub">Updates posts and events</text>
+  <path class="edge-green" d="M1105 701H1165"/>
+
+  <text x="78" y="805" class="node-title">Food donation lifecycle</text>
+  <rect class="node" x="75" y="830" width="180" height="72" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="165" y="860" text-anchor="middle" class="node-title">Open</text>
+  <text x="165" y="883" text-anchor="middle" class="node-sub">Food is listed</text>
+  <rect class="node" x="340" y="830" width="180" height="72" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="430" y="860" text-anchor="middle" class="node-title">Claimed</text>
+  <text x="430" y="883" text-anchor="middle" class="node-sub">Recipient accepts</text>
+  <rect class="node" x="605" y="830" width="180" height="72" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="695" y="860" text-anchor="middle" class="node-title">Picked up</text>
+  <text x="695" y="883" text-anchor="middle" class="node-sub">Volunteer collects</text>
+  <rect class="node" x="870" y="830" width="180" height="72" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="960" y="860" text-anchor="middle" class="node-title">Delivered</text>
+  <text x="960" y="883" text-anchor="middle" class="node-sub">Food rescue complete</text>
+  <path class="edge-green" d="M255 866H335"/>
+  <path class="edge-green" d="M520 866H600"/>
+  <path class="edge-green" d="M785 866H865"/>
+
+  <rect class="node" x="1110" y="818" width="250" height="96" fill="#fdf2f8" stroke="#f9a8d4"/>
+  <text x="1235" y="851" text-anchor="middle" class="node-title">Notifications</text>
+  <text x="1235" y="877" text-anchor="middle" class="node-sub">Updates for involved users</text>
+  <text x="1235" y="897" text-anchor="middle" class="node-sub">Also used for event review</text>
+  <path class="edge" d="M1050 866H1105"/>
+
+  <rect class="node" x="75" y="950" width="285" height="78" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <text x="217" y="980" text-anchor="middle" class="node-title">Organisation submits event</text>
+  <text x="217" y="1005" text-anchor="middle" class="node-sub">New event starts as pending</text>
+  <rect class="node" x="485" y="950" width="235" height="78" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="602" y="980" text-anchor="middle" class="node-title">Admin reviews</text>
+  <text x="602" y="1005" text-anchor="middle" class="node-sub">Approve or reject event</text>
+  <rect class="node" x="845" y="950" width="225" height="78" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="957" y="980" text-anchor="middle" class="node-title">Approved event</text>
+  <text x="957" y="1005" text-anchor="middle" class="node-sub">Visible in Events</text>
+  <rect class="node" x="1150" y="950" width="210" height="78" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="1255" y="980" text-anchor="middle" class="node-title">Rejected event</text>
+  <text x="1255" y="1005" text-anchor="middle" class="node-sub">Not published</text>
+  <path class="edge" d="M360 989H480"/>
+  <path class="edge-green" d="M720 976C770 976 785 976 840 976"/>
+  <text x="763" y="960" class="label">approve</text>
+  <path class="edge" d="M720 1003C885 1050 1010 1050 1145 1003"/>
+  <text x="910" y="1040" class="label">reject</text>
+</svg>

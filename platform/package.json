@@ -1,0 +1,41 @@
+{
+  "name": "goodfood-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "apps/worker"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace @goodfood/web\" \"npm run dev --workspace @goodfood/api\" \"npm run dev --workspace @goodfood/worker\"",
+    "build": "npm run build --workspace @goodfood/api && npm run build --workspace @goodfood/worker && npm run build --workspace @goodfood/web",
+    "typecheck": "npm run typecheck --workspace @goodfood/api && npm run typecheck --workspace @goodfood/worker && npm run typecheck --workspace @goodfood/web",
+    "test": "npm run test --workspace @goodfood/api && npm run test --workspace @goodfood/worker",
+    "db:validate": "prisma validate --schema prisma/schema.prisma",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
+    "db:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
+    "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed-settings.ts",
+    "admin:promote": "node --env-file-if-exists=.env --import tsx prisma/promote-admin.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prisma": "^7.10.1",
+    "typescript": "^5.9.3",
+    "tsx": "^4.20.6"
+  },
+  "overrides": {
+    "effect": "3.22.1",
+    "postcss": "8.5.34"
+  }
+}

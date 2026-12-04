@@ -1,0 +1,32 @@
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import helmet from "helmet";
+import { config } from "./config.js";
+import { errorHandler } from "./middleware/errors.js";
+import { router } from "./routes.js";
+import { razorpayWebhook } from "./razorpay-webhook.js";
+
+export const app = express();
+
+app.set("trust proxy", 1);
+app.use(helmet());
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && origin !== config.APP_ORIGIN) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  return next();
+});
+app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+app.use("/api/deliveries", rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }));
+app.post("/api/webhooks/razorpay", express.raw({ type: "application/json", limit: "1mb" }), razorpayWebhook);
+app.use(express.json({ limit: "100kb" }));
+app.use("/api", router);
+app.use(errorHandler);

@@ -1,0 +1,10 @@
+{
+  "name": "GoodFood Community Food Rescue",
+  "short_name": "GoodFood",
+  "description": "Rescue surplus food and nourish local communities.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fcf9",
+  "theme_color": "#047857",
+  "icons": []
+}
