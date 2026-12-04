@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './api';
 import { useAuth } from './auth.jsx';
 import { useT } from './i18n.jsx';
-import Home from './pages/Home.jsx';
-import AuthPage from './pages/Auth.jsx';
-import NewPost from './pages/NewPost.jsx';
-import Events from './pages/Events.jsx';
-import Give from './pages/Give.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import Admin from './pages/Admin.jsx';
-import Profile from './pages/Profile.jsx';
-import Alerts from './pages/Alerts.jsx';
+
+const Home = lazy(() => import('./pages/Home.jsx'));
+const AuthPage = lazy(() => import('./pages/Auth.jsx'));
+const NewPost = lazy(() => import('./pages/NewPost.jsx'));
+const Events = lazy(() => import('./pages/Events.jsx'));
+const Give = lazy(() => import('./pages/Give.jsx'));
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const Alerts = lazy(() => import('./pages/Alerts.jsx'));
 
 export function toast(text) {
   window.dispatchEvent(new CustomEvent('app:toast', { detail: text }));
@@ -124,18 +125,20 @@ export default function App() {
       </header>
 
       <main className="page" key={pathname}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<AuthPage />} />
-          <Route path="/events" element={<Events />} />
-          <Route path="/give" element={<Give />} />
-          <Route path="/u/:id" element={<Profile />} />
-          <Route path="/post" element={<Guard roles={['donor', 'ngo', 'organisation']}><NewPost /></Guard>} />
-          <Route path="/me" element={<Guard><Dashboard /></Guard>} />
-          <Route path="/alerts" element={<Guard><Alerts onRead={() => setUnread(0)} /></Guard>} />
-          <Route path="/admin" element={<Guard roles={['admin']}><Admin /></Guard>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<p role="status">Loading page...</p>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/events" element={<Events />} />
+            <Route path="/give" element={<Give />} />
+            <Route path="/u/:id" element={<Profile />} />
+            <Route path="/post" element={<Guard roles={['donor', 'ngo', 'organisation']}><NewPost /></Guard>} />
+            <Route path="/me" element={<Guard><Dashboard /></Guard>} />
+            <Route path="/alerts" element={<Guard><Alerts onRead={() => setUnread(0)} /></Guard>} />
+            <Route path="/admin" element={<Guard roles={['admin']}><Admin /></Guard>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
 
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
