@@ -20,6 +20,34 @@
       "destination": "/index.html"
     },
     {
+      "source": "/events",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/give",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/post",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/me",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/alerts",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/u/:id",
+      "destination": "/index.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"
