@@ -18,9 +18,16 @@
       }
     },
     {
-      "source": "/(.*)",
+      "source": "/(.*\\..*)",
       "destination": {
         "service": "client"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "client",
+        "path": "/index.html"
       }
     }
   ]
