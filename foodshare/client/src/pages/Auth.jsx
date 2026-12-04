@@ -28,7 +28,7 @@ export default function AuthPage() {
     try {
       const { error } = await requireSupabase().auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}/login` },
+        options: { redirectTo: window.location.origin },
       });
       if (error) throw error;
     } catch (x) { setErr(x.message); }
@@ -52,7 +52,7 @@ export default function AuthPage() {
           email: f.email.trim(),
           password: f.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: window.location.origin,
             data: {
               name: f.name.trim(),
               role: f.role,
