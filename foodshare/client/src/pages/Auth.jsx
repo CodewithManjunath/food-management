@@ -11,6 +11,9 @@ const ROLES = [
   ['organisation', '🏢', 'Organisation', 'Host events'],
 ];
 
+const getAuthRedirectUrl = () =>
+  `${window.location.origin}${import.meta.env.DEV ? '/login' : ''}`;
+
 export default function AuthPage() {
   const { user, login } = useAuth();
   const nav = useNavigate();
@@ -28,7 +31,7 @@ export default function AuthPage() {
     try {
       const { error } = await requireSupabase().auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}/login` },
+        options: { redirectTo: getAuthRedirectUrl() },
       });
       if (error) throw error;
     } catch (x) { setErr(x.message); }
@@ -52,7 +55,7 @@ export default function AuthPage() {
           email: f.email.trim(),
           password: f.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: getAuthRedirectUrl(),
             data: {
               name: f.name.trim(),
               role: f.role,
