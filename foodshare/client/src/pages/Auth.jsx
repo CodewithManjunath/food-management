@@ -52,6 +52,7 @@ export default function AuthPage() {
           email: f.email.trim(),
           password: f.password,
           options: {
+            emailRedirectTo: `${window.location.origin}/login`,
             data: {
               name: f.name.trim(),
               role: f.role,
