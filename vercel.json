@@ -12,11 +12,12 @@
   },
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/login",
-      "destination": {
-        "service": "client",
-        "path": "/index.html"
-      }
+      "destination": "/index.html"
     },
     {
       "source": "/api/(.*)",
@@ -32,10 +33,7 @@
     },
     {
       "source": "/:path*",
-      "destination": {
-        "service": "client",
-        "path": "/index.html"
-      }
+      "destination": "/index.html"
     }
   ]
 }
