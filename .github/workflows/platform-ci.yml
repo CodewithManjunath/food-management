@@ -36,8 +36,8 @@ jobs:
       run:
         working-directory: platform
     env:
-      DIRECT_URL: postgresql://ci:ci@localhost:5432/goodfood?schema=public
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/goodfood?schema=public
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/goodfood
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/goodfood
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

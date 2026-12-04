@@ -2,6 +2,8 @@
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE SCHEMA IF NOT EXISTS "public";
+CREATE SCHEMA IF NOT EXISTS "goodfood_platform";
+SET search_path TO "goodfood_platform", "public";
 
 -- CreateEnum
 CREATE TYPE "UserRole" AS ENUM ('DONOR', 'NGO', 'VOLUNTEER', 'ORGANISATION', 'ADMIN');

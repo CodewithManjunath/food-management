@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { Queue, type Job } from "bullmq";
 import { prisma } from "./db.js";
-import { redis } from "./redis.js";
+import { enqueueJob } from "./job-queue.js";
+import { jobString, type QueueJob } from "./job-utils.js";
 
 type RazorpayPayment = {
   id: string;
@@ -59,10 +59,9 @@ async function dispatchPayouts() {
     take: 100,
   });
   for (const contribution of pending) {
-    await paymentsQueue.add("payout-transfer", { contributionId: contribution.id }, {
+    await enqueueJob("payments", "payout-transfer", { contributionId: contribution.id }, {
       jobId: `payout:${contribution.id}`,
       attempts: 1,
-      removeOnComplete: 1000,
     });
   }
 }
@@ -262,10 +261,10 @@ async function reconcilePayments() {
   console.log(JSON.stringify({ level: "info", message: "Razorpay payments reconciled", providerPayments: seen.size }));
 }
 
-export const paymentsQueue = new Queue("payments", { connection: redis });
-
-export async function processPaymentJob(job: Job) {
+export async function processPaymentJob(job: QueueJob) {
   if (job.name === "dispatch-payouts") await dispatchPayouts();
-  if (job.name === "payout-transfer") await transferContribution(job.data.contributionId);
+  if (job.name === "payout-transfer") {
+    await transferContribution(jobString(job, "contributionId"));
+  }
   if (job.name === "reconcile-payments") await reconcilePayments();
 }

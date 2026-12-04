@@ -15,19 +15,6 @@ services:
       timeout: 3s
       retries: 20
 
-  redis:
-    image: redis:7.4-alpine
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   minio:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
@@ -50,8 +37,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood?schema=public
-      DIRECT_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood?schema=public
+      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood
+      DIRECT_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood
     restart: "no"
 
   api:
@@ -61,8 +48,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood?schema=public
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-goodfood-local}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-goodfood-local-secret}
@@ -71,8 +57,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      redis:
-        condition: service_healthy
       minio:
         condition: service_started
 
@@ -83,16 +67,13 @@ services:
     env_file: .env
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood?schema=public
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://goodfood:${POSTGRES_PASSWORD:-change-me}@db:5432/goodfood
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-goodfood-local}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-goodfood-local-secret}
     depends_on:
       migrate:
         condition: service_completed_successfully
-      redis:
-        condition: service_healthy
       minio:
         condition: service_started
 
@@ -115,5 +96,4 @@ services:
 
 volumes:
   postgres-data:
-  redis-data:
   object-data:

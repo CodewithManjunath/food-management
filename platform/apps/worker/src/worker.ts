@@ -1,18 +1,16 @@
-import { Queue, Worker, type Job } from "bullmq";
+import { pathToFileURL } from "node:url";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
-import { redis } from "./redis.js";
+import { enqueueJob } from "./job-queue.js";
+import { jobString, retryDelayMs, type QueueJob } from "./job-utils.js";
 import { distanceKm, rankCandidates, type MatchCandidate } from "./matching.js";
 import { isFoodSafeToHandle } from "./expiry.js";
 import { moderateEvent, verifyOrganisation } from "./verification.js";
 import { numericSetting } from "./settings.js";
 import { deliverNotification } from "./notification-delivery.js";
-import { paymentsQueue, processPaymentJob } from "./payments.js";
+import { processPaymentJob } from "./payments.js";
 import { estimateImpact } from "./impact-metrics.js";
 
-const matchingQueue = new Queue("matching", { connection: redis });
-const deliveryQueue = new Queue("delivery", { connection: redis });
-const notificationQueue = new Queue("notifications", { connection: redis });
 const fallbackRadiusKm = Number(process.env.MATCH_RADIUS_KM || 25);
 const fallbackOfferMinutes = Number(process.env.MATCH_RESPONSE_TIMEOUT_MINUTES || 10);
 const fallbackVolunteerAcceptMinutes = Number(process.env.VOLUNTEER_ACCEPT_TIMEOUT_MINUTES || 5);
@@ -55,7 +53,7 @@ async function offerNext(postId: string) {
         o."location",
         ST_SetSRID(ST_MakePoint(${Number(post.longitude)}, ${Number(post.latitude)}), 4326)::geography
       ) / 1000.0 AS "distanceKm"
-    FROM "organisations" o
+    FROM "goodfood_platform"."organisations" o
     WHERE o."isActive" = true
       AND o."verificationStatus" IN ('VERIFIED', 'LIMITED')
       AND o."location" IS NOT NULL
@@ -105,7 +103,7 @@ async function offerNext(postId: string) {
       dedupeKey: `match-offer:${offer.id}`,
     },
   });
-  await matchingQueue.add("offer-timeout", { postId, offerId: offer.id }, {
+  await enqueueJob("matching", "offer-timeout", { postId, offerId: offer.id }, {
     jobId: `offer-timeout:${offer.id}`,
     delay: offerMinutes * 60_000,
     attempts: 5,
@@ -116,17 +114,17 @@ async function offerNext(postId: string) {
   });
 }
 
-async function processMatching(job: Job) {
+async function processMatching(job: QueueJob) {
   if (job.name === "match-donation") {
-    await offerNext(job.data.foodPostId);
+    await offerNext(jobString(job, "foodPostId"));
     return;
   }
   if (job.name === "offer-timeout") {
     const changed = await prisma.matchOffer.updateMany({
-      where: { id: job.data.offerId, status: "OFFERED", responseDeadline: { lte: new Date() } },
+      where: { id: jobString(job, "offerId"), status: "OFFERED", responseDeadline: { lte: new Date() } },
       data: { status: "TIMED_OUT", respondedAt: new Date() },
     });
-    if (changed.count) await offerNext(job.data.postId);
+    if (changed.count) await offerNext(jobString(job, "postId"));
   }
 }
 
@@ -197,20 +195,21 @@ async function assignVolunteer(deliveryId: string) {
   });
   if (!update.count) return;
   await notifyVolunteer(delivery.id, nearest.id);
-  await deliveryQueue.add("volunteer-timeout", { deliveryId }, {
+  await enqueueJob("delivery", "volunteer-timeout", { deliveryId }, {
     jobId: `volunteer-timeout:${delivery.id}:${deadline.getTime()}`,
     delay: volunteerAcceptMinutes * 60_000,
     attempts: 5,
   });
 }
 
-async function processDelivery(job: Job) {
+async function processDelivery(job: QueueJob) {
   if (job.name === "assign-volunteer") {
-    await assignVolunteer(job.data.deliveryId);
+    await assignVolunteer(jobString(job, "deliveryId"));
     return;
   }
   if (job.name === "volunteer-timeout") {
-    const delivery = await prisma.delivery.findUnique({ where: { id: job.data.deliveryId } });
+    const deliveryId = jobString(job, "deliveryId");
+    const delivery = await prisma.delivery.findUnique({ where: { id: deliveryId } });
     if (!delivery || delivery.status !== "ASSIGNED" ||
         !delivery.acceptDeadline || delivery.acceptDeadline > new Date()) return;
     const previousVolunteerId = delivery.volunteerId;
@@ -221,7 +220,7 @@ async function processDelivery(job: Job) {
     if (previousVolunteerId) {
       await prisma.user.updateMany({ where: { id: previousVolunteerId }, data: { isAvailable: true } });
     }
-    await deliveryQueue.add("assign-volunteer", { deliveryId: delivery.id }, {
+    await enqueueJob("delivery", "assign-volunteer", { deliveryId: delivery.id }, {
       jobId: `reassign:${delivery.id}:${Date.now()}`,
       attempts: 5,
       backoff: { type: "exponential", delay: 1000 },
@@ -249,10 +248,14 @@ async function expireFood() {
   log("info", "Expired food posts hidden", { count: ids.length });
 }
 
-async function processNotifications(job: Job) {
+async function processNotifications(job: QueueJob) {
   if (job.name === "expire-food") await expireFood();
+  if (job.name === "dispatch-notifications") await dispatchQueuedNotifications();
   if (job.name === "send-notification") {
-    await deliverNotification(job.data.notificationId, job.attemptsMade + 1 >= Number(job.opts.attempts || 1));
+    await deliverNotification(
+      jobString(job, "notificationId"),
+      job.attemptsMade + 1 >= job.opts.attempts,
+    );
   }
 }
 
@@ -263,146 +266,251 @@ async function dispatchQueuedNotifications() {
     take: 100,
   });
   for (const notification of pending) {
-    await notificationQueue.add("send-notification", { notificationId: notification.id }, {
+    await enqueueJob("notifications", "send-notification", { notificationId: notification.id }, {
       jobId: `notification:${notification.id}`,
       attempts: 5,
-      backoff: { type: "exponential", delay: 5000 },
-      removeOnComplete: 1000,
     });
   }
 }
 
-async function processVerification(job: Job) {
-  if (job.name === "verify-organisation") await verifyOrganisation(job.data.organisationId);
-  if (job.name === "verify-event") await moderateEvent(job.data.eventId);
+async function processVerification(job: QueueJob) {
+  if (job.name === "verify-organisation") await verifyOrganisation(jobString(job, "organisationId"));
+  if (job.name === "verify-event") await moderateEvent(jobString(job, "eventId"));
 }
 
-async function processScheduled(job: Job) {
-  if (job.name === "expire-food-schedule") await notificationQueue.add("expire-food", {});
-  if (job.name === "dispatch-notifications-schedule") await dispatchQueuedNotifications();
-  if (job.name === "reconcile-payments-schedule") {
-    await paymentsQueue.add("reconcile-payments", {}, {
-      jobId: `reconcile:${new Date().toISOString().slice(0, 10)}`,
-      attempts: 5,
-      backoff: { type: "exponential", delay: 30_000 },
-    });
+async function generateImpactReport(period: "WEEKLY" | "MONTHLY") {
+  const now = new Date();
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(end);
+  if (period === "MONTHLY") start.setUTCMonth(start.getUTCMonth() - 1);
+  else start.setUTCDate(start.getUTCDate() - 7);
+  const groups = await prisma.foodPost.groupBy({
+    by: ["quantityUnit"],
+    where: {
+      kind: "DONATION",
+      status: "DELIVERED",
+      updatedAt: { gte: start, lt: end },
+    },
+    _sum: { quantity: true },
+    _count: { _all: true },
+  });
+  const quantities = Object.fromEntries(groups.map((group) => [
+    group.quantityUnit,
+    Number(group._sum.quantity || 0),
+  ]));
+  const mealsPerKg = await numericSetting("impact.mealsPerKg", 2);
+  const co2KgPerKg = await numericSetting("impact.co2KgPerKg", 2.5);
+  const impact = estimateImpact(quantities, mealsPerKg, co2KgPerKg);
+  const [deliveryGroups, deliveryCount] = await Promise.all([
+    prisma.delivery.groupBy({
+      by: ["organisationId"],
+      where: { status: "DELIVERED", deliveredAt: { gte: start, lt: end } },
+      _count: { _all: true },
+    }),
+    prisma.delivery.count({ where: { status: "DELIVERED", deliveredAt: { gte: start, lt: end } } }),
+  ]);
+  const deliveries = deliveryCount;
+  const ngosServed = deliveryGroups.length;
+  await prisma.impactReport.upsert({
+    where: { period_periodStart_periodEnd: { period, periodStart: start, periodEnd: end } },
+    update: { metrics: { ...impact, estimated: true, quantitiesByUnit: quantities, deliveries, ngosServed } },
+    create: {
+      period,
+      periodStart: start,
+      periodEnd: end,
+      metrics: { ...impact, estimated: true, quantitiesByUnit: quantities, deliveries, ngosServed },
+    },
+  });
+  const recipients = await prisma.user.findMany({
+    where: { status: "ACTIVE", OR: [{ role: "ADMIN" }, { reportsOptIn: true }] },
+    select: { id: true },
+    take: 1000,
+  });
+  await prisma.notification.createMany({
+    data: recipients.map(({ id }) => ({
+      userId: id,
+      channel: "EMAIL" as const,
+      templateKey: "impact_report",
+      payload: { period, start, end, ...impact, estimated: true, deliveries, ngosServed },
+      dedupeKey: `impact-report:${period}:${start.toISOString()}:${id}`,
+    })),
+    skipDuplicates: true,
+  });
+}
+
+type ClaimedJob = {
+  id: string;
+  queue: string;
+  name: string;
+  payload: Prisma.JsonValue;
+  attempts: number;
+  maxAttempts: number;
+  retryDelayMs: number;
+}
+
+function payloadRecord(payload: Prisma.JsonValue): Record<string, unknown> {
+  if (payload === null || Array.isArray(payload) || typeof payload !== "object") {
+    throw new Error("Background job payload must be a JSON object");
   }
-  if (job.name === "dispatch-payouts-schedule") {
-    await paymentsQueue.add("dispatch-payouts", {}, {
-      jobId: `payout-dispatch:${new Date().toISOString().slice(0, 10)}:${new Date().getUTCHours()}`,
+  return payload;
+}
+
+async function runJob(job: QueueJob) {
+  if (job.queue === "matching") return processMatching(job);
+  if (job.queue === "delivery") return processDelivery(job);
+  if (job.queue === "notifications") return processNotifications(job);
+  if (job.queue === "verification") return processVerification(job);
+  if (job.queue === "payments") return processPaymentJob(job);
+  throw new Error(`Unknown background job queue "${job.queue}"`);
+}
+
+function indiaTime(now: Date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+}
+
+async function enqueueScheduledJobs(now: Date) {
+  const time = indiaTime(now);
+  const minute = Number(time.minute);
+  const hour = Number(time.hour);
+  const date = `${time.year}-${time.month}-${time.day}`;
+  const minuteKey = `${date}:${time.hour}:${time.minute}`;
+  await enqueueJob("notifications", "dispatch-notifications", {}, {
+    jobId: `dispatch-notifications:${minuteKey}`,
+    attempts: 3,
+  });
+  if (minute % 5 === 0) {
+    await enqueueJob("notifications", "expire-food", {}, {
+      jobId: `expire-food:${date}:${time.hour}:${time.minute}`,
+    });
+    await enqueueJob("payments", "dispatch-payouts", {}, {
+      jobId: `payout-dispatch:${date}:${time.hour}:${time.minute}`,
       attempts: 5,
       backoff: { type: "exponential", delay: 10_000 },
     });
   }
-  if (job.name === "generate-impact-report-schedule") {
-    const now = new Date();
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const period = job.data.period === "MONTHLY" ? "MONTHLY" : "WEEKLY";
-    const start = new Date(end);
-    if (period === "MONTHLY") start.setUTCMonth(start.getUTCMonth() - 1);
-    else start.setUTCDate(start.getUTCDate() - 7);
-    const groups = await prisma.foodPost.groupBy({
-      by: ["quantityUnit"],
-      where: {
-        kind: "DONATION",
-        status: "DELIVERED",
-        updatedAt: { gte: start, lt: end },
-      },
-      _sum: { quantity: true },
-      _count: { _all: true },
+  if (hour === 2 && minute === 0) {
+    await enqueueJob("payments", "reconcile-payments", {}, {
+      jobId: `reconcile:${date}`,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 30_000 },
     });
-    const quantities = Object.fromEntries(groups.map((group) => [
-      group.quantityUnit,
-      Number(group._sum.quantity || 0),
-    ]));
-    const mealsPerKg = await numericSetting("impact.mealsPerKg", 2);
-    const co2KgPerKg = await numericSetting("impact.co2KgPerKg", 2.5);
-    const impact = estimateImpact(quantities, mealsPerKg, co2KgPerKg);
-    const [deliveryGroups, deliveryCount] = await Promise.all([
-      prisma.delivery.groupBy({
-        by: ["organisationId"],
-        where: { status: "DELIVERED", deliveredAt: { gte: start, lt: end } },
-        _count: { _all: true },
-      }),
-      prisma.delivery.count({ where: { status: "DELIVERED", deliveredAt: { gte: start, lt: end } } }),
-    ]);
-    const deliveries = deliveryCount;
-    const ngosServed = deliveryGroups.length;
-    await prisma.impactReport.upsert({
-      where: { period_periodStart_periodEnd: { period, periodStart: start, periodEnd: end } },
-      update: { metrics: { ...impact, estimated: true, quantitiesByUnit: quantities, deliveries, ngosServed } },
-      create: {
-        period,
-        periodStart: start,
-        periodEnd: end,
-        metrics: { ...impact, estimated: true, quantitiesByUnit: quantities, deliveries, ngosServed },
-      },
+  }
+  if (hour === 8 && minute === 0 && time.weekday === "Mon") {
+    await enqueueJob("reports", "generate-impact-report", { period: "WEEKLY" }, {
+      jobId: `impact-report:WEEKLY:${date}`,
     });
-    const recipients = await prisma.user.findMany({
-      where: { status: "ACTIVE", OR: [{ role: "ADMIN" }, { reportsOptIn: true }] },
-      select: { id: true },
-      take: 1000,
-    });
-    await prisma.notification.createMany({
-      data: recipients.map(({ id }) => ({
-        userId: id,
-        channel: "EMAIL" as const,
-        templateKey: "impact_report",
-        payload: { period, start, end, ...impact, estimated: true, deliveries, ngosServed },
-        dedupeKey: `impact-report:${period}:${start.toISOString()}:${id}`,
-      })),
-      skipDuplicates: true,
+  }
+  if (hour === 8 && minute === 0 && time.day === "01") {
+    await enqueueJob("reports", "generate-impact-report", { period: "MONTHLY" }, {
+      jobId: `impact-report:MONTHLY:${date}`,
     });
   }
 }
 
-async function processPayments(job: Job) {
-  await processPaymentJob(job);
+export async function processJobBatch(limit = 10) {
+  const now = new Date();
+  await enqueueScheduledJobs(now);
+  await prisma.$executeRaw(Prisma.sql`
+    UPDATE "goodfood_platform"."background_jobs"
+    SET
+      "status" = CASE WHEN "attempts" >= "maxAttempts" THEN 'FAILED'::"goodfood_platform"."BackgroundJobStatus" ELSE 'PENDING'::"goodfood_platform"."BackgroundJobStatus" END,
+      "scheduledAt" = NOW(),
+      "startedAt" = NULL,
+      "lastError" = COALESCE("lastError", 'Recovered abandoned job after worker timeout')
+    WHERE "status" = 'PROCESSING'::"goodfood_platform"."BackgroundJobStatus"
+      AND "startedAt" < NOW() - INTERVAL '10 minutes'
+  `);
+  await prisma.backgroundJob.deleteMany({
+    where: { status: "COMPLETED", completedAt: { lt: new Date(now.getTime() - 30 * 24 * 60 * 60_000) } },
+  });
+  const jobs = await prisma.$queryRaw<ClaimedJob[]>(Prisma.sql`
+    WITH candidates AS (
+      SELECT "id"
+      FROM "goodfood_platform"."background_jobs"
+      WHERE "status" = 'PENDING'::"goodfood_platform"."BackgroundJobStatus"
+        AND "scheduledAt" <= NOW()
+      ORDER BY "scheduledAt", "createdAt"
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${Math.max(1, Math.min(50, Math.trunc(limit)))}
+    )
+    UPDATE "goodfood_platform"."background_jobs" AS jobs
+    SET
+      "status" = 'PROCESSING'::"goodfood_platform"."BackgroundJobStatus",
+      "attempts" = jobs."attempts" + 1,
+      "startedAt" = NOW()
+    FROM candidates
+    WHERE jobs."id" = candidates."id"
+    RETURNING jobs."id", jobs."queue", jobs."name", jobs."payload", jobs."attempts", jobs."maxAttempts", jobs."retryDelayMs"
+  `);
+  let completed = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    try {
+      if (job.queue === "reports" && job.name === "generate-impact-report") {
+        const period = payloadRecord(job.payload).period;
+        if (period !== "WEEKLY" && period !== "MONTHLY") {
+          throw new Error("Impact report job has an invalid period");
+        }
+        await generateImpactReport(period);
+      } else {
+        await runJob({
+          id: job.id,
+          queue: job.queue,
+          name: job.name,
+          data: payloadRecord(job.payload),
+          attemptsMade: job.attempts - 1,
+          opts: { attempts: job.maxAttempts },
+        });
+      }
+      await prisma.backgroundJob.update({
+        where: { id: job.id },
+        data: { status: "COMPLETED", completedAt: new Date(), startedAt: null, lastError: null },
+      });
+      completed += 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown job error";
+      const terminal = job.attempts >= job.maxAttempts;
+      const retryDelay = retryDelayMs(job.retryDelayMs, job.attempts);
+      await prisma.backgroundJob.update({
+        where: { id: job.id },
+        data: {
+          status: terminal ? "FAILED" : "PENDING",
+          scheduledAt: new Date(Date.now() + retryDelay),
+          startedAt: null,
+          lastError: message.slice(0, 2000),
+        },
+      });
+      if (terminal) failed += 1;
+      log("error", "Background job failed", { queue: job.queue, jobId: job.id, terminal, error: message });
+    }
+  }
+  return { claimed: jobs.length, completed, failed };
 }
 
-const workers = [
-  new Worker("matching", processMatching, { connection: redis, concurrency: 8 }),
-  new Worker("delivery", processDelivery, { connection: redis, concurrency: 8 }),
-  new Worker("notifications", processNotifications, { connection: redis, concurrency: 4 }),
-  new Worker("verification", processVerification, { connection: redis, concurrency: 2 }),
-  new Worker("payments", processPayments, { connection: redis, concurrency: 4 }),
-  new Worker("scheduled", processScheduled, { connection: redis, concurrency: 2 }),
-];
-
-for (const worker of workers) {
-  worker.on("completed", (job) => log("info", "Job completed", { queue: worker.name, jobId: job.id }));
-  worker.on("failed", (job, error) => log("error", "Job failed", {
-    queue: worker.name, jobId: job?.id, error: error.message,
-  }));
+async function startWorker() {
+  log("info", "GoodFood database worker started");
+  while (true) {
+    try {
+      await processJobBatch(25);
+    } catch (error) {
+      log("error", "Worker batch failed", {
+        error: error instanceof Error ? error.message : "Unknown worker error",
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
 }
 
-const scheduled = new Queue("scheduled", { connection: redis });
-await scheduled.upsertJobScheduler("expire-food-every-five-minutes", { every: 5 * 60_000 }, {
-  name: "expire-food-schedule", data: {},
-});
-await scheduled.upsertJobScheduler("weekly-impact-report", { pattern: "0 8 * * 1", tz: "Asia/Kolkata" }, {
-  name: "generate-impact-report-schedule", data: { period: "WEEKLY" },
-});
-await scheduled.upsertJobScheduler("monthly-impact-report", { pattern: "0 8 1 * *", tz: "Asia/Kolkata" }, {
-  name: "generate-impact-report-schedule", data: { period: "MONTHLY" },
-});
-await scheduled.upsertJobScheduler("daily-payment-reconciliation", { pattern: "0 2 * * *", tz: "Asia/Kolkata" }, {
-  name: "reconcile-payments-schedule", data: {},
-});
-await scheduled.upsertJobScheduler("dispatch-notifications-every-minute", { every: 60_000 }, {
-  name: "dispatch-notifications-schedule", data: {},
-});
-await scheduled.upsertJobScheduler("dispatch-payouts-every-five-minutes", { every: 5 * 60_000 }, {
-  name: "dispatch-payouts-schedule", data: {},
-});
-log("info", "GoodFood worker started", { queues: workers.map(({ name }) => name) });
-
-async function shutdown(signal: string) {
-  log("info", "Worker shutting down", { signal });
-  await Promise.all(workers.map((worker) => worker.close()));
-  await scheduled.close();
-  await Promise.all([prisma.$disconnect(), redis.quit()]);
-  process.exit(0);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startWorker();
 }
-process.on("SIGINT", () => void shutdown("SIGINT"));
-process.on("SIGTERM", () => void shutdown("SIGTERM"));

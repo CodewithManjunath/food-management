@@ -4,6 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["goodfood_platform"]
 }
 
 enum UserRole {
@@ -12,6 +13,8 @@ enum UserRole {
   VOLUNTEER
   ORGANISATION
   ADMIN
+
+  @@schema("goodfood_platform")
 }
 
 enum AccountStatus {
@@ -19,6 +22,8 @@ enum AccountStatus {
   RESTRICTED
   SUSPENDED
   DELETED
+
+  @@schema("goodfood_platform")
 }
 
 enum OrganisationType {
@@ -28,6 +33,8 @@ enum OrganisationType {
   CATERER
   EVENT_HOST
   OTHER
+
+  @@schema("goodfood_platform")
 }
 
 enum VerificationStatus {
@@ -37,6 +44,8 @@ enum VerificationStatus {
   LIMITED
   REJECTED
   EXPIRED
+
+  @@schema("goodfood_platform")
 }
 
 enum VerificationDocumentType {
@@ -49,11 +58,15 @@ enum VerificationDocumentType {
   BANK_PROOF
   IDENTITY
   OTHER
+
+  @@schema("goodfood_platform")
 }
 
 enum FoodKind {
   DONATION
   REQUEST
+
+  @@schema("goodfood_platform")
 }
 
 enum DietType {
@@ -61,6 +74,8 @@ enum DietType {
   NON_VEGETARIAN
   VEGAN
   UNKNOWN
+
+  @@schema("goodfood_platform")
 }
 
 enum PackagingType {
@@ -69,6 +84,8 @@ enum PackagingType {
   REUSABLE
   LOOSE
   OTHER
+
+  @@schema("goodfood_platform")
 }
 
 enum FoodPostStatus {
@@ -79,6 +96,8 @@ enum FoodPostStatus {
   DELIVERED
   EXPIRED
   CANCELLED
+
+  @@schema("goodfood_platform")
 }
 
 enum MatchStatus {
@@ -87,6 +106,8 @@ enum MatchStatus {
   DECLINED
   TIMED_OUT
   CANCELLED
+
+  @@schema("goodfood_platform")
 }
 
 enum DeliveryStatus {
@@ -97,6 +118,8 @@ enum DeliveryStatus {
   DELIVERED
   FAILED
   CANCELLED
+
+  @@schema("goodfood_platform")
 }
 
 enum EventStatus {
@@ -105,6 +128,8 @@ enum EventStatus {
   PUBLISHED
   REJECTED
   CANCELLED
+
+  @@schema("goodfood_platform")
 }
 
 enum ContributionStatus {
@@ -114,6 +139,8 @@ enum ContributionStatus {
   FAILED
   REFUNDED
   DISPUTED
+
+  @@schema("goodfood_platform")
 }
 
 enum PayoutStatus {
@@ -123,6 +150,8 @@ enum PayoutStatus {
   SENT
   RECONCILIATION_REQUIRED
   FAILED
+
+  @@schema("goodfood_platform")
 }
 
 enum AutomationStatus {
@@ -132,6 +161,8 @@ enum AutomationStatus {
   FLAGGED
   COMPLETED
   FAILED
+
+  @@schema("goodfood_platform")
 }
 
 enum ExceptionStatus {
@@ -139,6 +170,8 @@ enum ExceptionStatus {
   IN_REVIEW
   RESOLVED
   DISMISSED
+
+  @@schema("goodfood_platform")
 }
 
 enum AppealStatus {
@@ -146,6 +179,8 @@ enum AppealStatus {
   ACCEPTED
   REJECTED
   WITHDRAWN
+
+  @@schema("goodfood_platform")
 }
 
 enum NotificationChannel {
@@ -154,6 +189,8 @@ enum NotificationChannel {
   WHATSAPP
   EMAIL
   IN_APP
+
+  @@schema("goodfood_platform")
 }
 
 enum NotificationStatus {
@@ -161,11 +198,24 @@ enum NotificationStatus {
   SENT
   FAILED
   READ
+
+  @@schema("goodfood_platform")
 }
 
 enum ReportPeriod {
   WEEKLY
   MONTHLY
+
+  @@schema("goodfood_platform")
+}
+
+enum BackgroundJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@schema("goodfood_platform")
 }
 
 model User {
@@ -206,6 +256,7 @@ model User {
   @@index([role, status])
   @@index([trustScore, status])
   @@map("users")
+  @@schema("goodfood_platform")
 }
 
 model Organisation {
@@ -246,6 +297,7 @@ model Organisation {
   @@index([type, verificationStatus, isActive])
   @@index([verificationStatus, verificationScore])
   @@map("organisations")
+  @@schema("goodfood_platform")
 }
 
 model VerificationDocument {
@@ -263,6 +315,7 @@ model VerificationDocument {
 
   @@index([organisationId, type])
   @@map("verification_documents")
+  @@schema("goodfood_platform")
 }
 
 model FoodPost {
@@ -302,6 +355,7 @@ model FoodPost {
   @@index([donorId, createdAt])
   @@index([requestOrganisationId, status])
   @@map("food_posts")
+  @@schema("goodfood_platform")
 }
 
 model MatchOffer {
@@ -321,6 +375,7 @@ model MatchOffer {
   @@unique([foodPostId, sequence])
   @@index([organisationId, status, responseDeadline])
   @@map("match_offers")
+  @@schema("goodfood_platform")
 }
 
 model Delivery {
@@ -352,6 +407,7 @@ model Delivery {
   @@index([volunteerId, status, assignedAt])
   @@index([organisationId, status])
   @@map("deliveries")
+  @@schema("goodfood_platform")
 }
 
 model CommunityEvent {
@@ -372,6 +428,7 @@ model CommunityEvent {
 
   @@index([status, startsAt])
   @@map("community_events")
+  @@schema("goodfood_platform")
 }
 
 model Contribution {
@@ -404,6 +461,7 @@ model Contribution {
   @@index([contributorId, createdAt])
   @@index([recipientId, status])
   @@map("contributions")
+  @@schema("goodfood_platform")
 }
 
 model PaymentWebhookEvent {
@@ -419,6 +477,7 @@ model PaymentWebhookEvent {
 
   @@index([contributionId, receivedAt])
   @@map("payment_webhook_events")
+  @@schema("goodfood_platform")
 }
 
 model Notification {
@@ -440,6 +499,7 @@ model Notification {
   @@index([status, scheduledAt])
   @@index([userId, createdAt])
   @@map("notifications")
+  @@schema("goodfood_platform")
 }
 
 model PushSubscription {
@@ -452,6 +512,7 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+  @@schema("goodfood_platform")
 }
 
 model AutomationDecision {
@@ -474,6 +535,7 @@ model AutomationDecision {
   @@index([module, entityType, entityId, createdAt])
   @@index([status, confidence, createdAt])
   @@map("automation_decisions")
+  @@schema("goodfood_platform")
 }
 
 model DecisionReversal {
@@ -487,6 +549,7 @@ model DecisionReversal {
 
   @@index([decisionId, createdAt])
   @@map("decision_reversals")
+  @@schema("goodfood_platform")
 }
 
 model ExceptionQueueItem {
@@ -502,6 +565,7 @@ model ExceptionQueueItem {
 
   @@index([status, createdAt])
   @@map("exception_queue")
+  @@schema("goodfood_platform")
 }
 
 model TrustEvent {
@@ -515,6 +579,7 @@ model TrustEvent {
 
   @@index([userId, createdAt])
   @@map("trust_events")
+  @@schema("goodfood_platform")
 }
 
 model Appeal {
@@ -532,6 +597,7 @@ model Appeal {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("appeals")
+  @@schema("goodfood_platform")
 }
 
 model AuditLog {
@@ -548,6 +614,7 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+  @@schema("goodfood_platform")
 }
 
 model SystemSetting {
@@ -558,6 +625,7 @@ model SystemSetting {
   updatedAt             DateTime      @updatedAt @db.Timestamptz(6)
 
   @@map("system_settings")
+  @@schema("goodfood_platform")
 }
 
 model ImpactReport {
@@ -572,6 +640,29 @@ model ImpactReport {
 
   @@unique([period, periodStart, periodEnd])
   @@map("impact_reports")
+  @@schema("goodfood_platform")
+}
+
+model BackgroundJob {
+  id          String              @id @default(uuid()) @db.Uuid
+  queue       String              @db.VarChar(80)
+  name        String              @db.VarChar(120)
+  payload     Json
+  status      BackgroundJobStatus @default(PENDING)
+  attempts    Int                 @default(0)
+  maxAttempts Int                 @default(5)
+  retryDelayMs Int                @default(1000)
+  scheduledAt DateTime            @default(now()) @db.Timestamptz(6)
+  startedAt   DateTime?           @db.Timestamptz(6)
+  completedAt DateTime?           @db.Timestamptz(6)
+  lastError   String?
+  dedupeKey   String              @unique
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([status, scheduledAt, createdAt])
+  @@index([queue, status, scheduledAt])
+  @@map("background_jobs")
+  @@schema("goodfood_platform")
 }
 
 model SupportCase {
@@ -589,6 +680,7 @@ model SupportCase {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@map("support_cases")
+  @@schema("goodfood_platform")
 }
 
 model AbuseReport {
@@ -609,6 +701,7 @@ model AbuseReport {
   @@index([reporterId, createdAt])
   @@unique([targetUserId, reporterId, entityType, entityId])
   @@map("abuse_reports")
+  @@schema("goodfood_platform")
 }
 
 model RecurringContribution {
@@ -631,4 +724,5 @@ model RecurringContribution {
 
   @@index([contributorId, status])
   @@map("recurring_contributions")
+  @@schema("goodfood_platform")
 }
